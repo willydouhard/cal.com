@@ -926,6 +926,7 @@ export class AvailableSlotsService {
       allUsersAvailability,
       usersWithCredentials,
       currentSeats,
+      currentBookingsAllUsers,
     };
   }
 
@@ -1055,7 +1056,7 @@ export class AvailableSlotsService {
 
     const hasFallbackRRHosts = allFallbackRRHosts && allFallbackRRHosts.length > qualifiedRRHosts.length;
 
-    let { allUsersAvailability, usersWithCredentials, currentSeats } =
+    let { allUsersAvailability, usersWithCredentials, currentSeats, currentBookingsAllUsers } =
       await this.calculateHostsAndAvailabilities({
         input,
         eventType,
@@ -1125,7 +1126,7 @@ export class AvailableSlotsService {
 
       if (diff > 0) {
         // if the first available slot is more than 2 weeks from now, round robin as normal
-        ({ allUsersAvailability, usersWithCredentials, currentSeats } =
+        ({ allUsersAvailability, usersWithCredentials, currentSeats, currentBookingsAllUsers } =
           await this.calculateHostsAndAvailabilities({
             input,
             eventType,
@@ -1231,6 +1232,25 @@ export class AvailableSlotsService {
       currentSeats,
     };
 
+    // Convert existing bookings to busy slots format for filtering
+    // This ensures booked slots don't appear as available in the slots endpoint
+    const busySlotsFromExistingBookings: EventBusyDate[] = currentBookingsAllUsers
+      .filter(
+        (booking: { attendees?: unknown[]; eventType?: { seatsPerTimeSlot?: number | null } }) => {
+          // For non-seated events, all bookings mark slots as busy
+          if (!eventType.seatsPerTimeSlot) {
+            return true;
+          }
+          // For seated events, only mark as busy if fully booked
+          const attendeeCount = booking.attendees?.length || 0;
+          return attendeeCount >= eventType.seatsPerTimeSlot;
+        }
+      )
+      .map((booking: { startTime: Date; endTime: Date }) => ({
+        start: booking.startTime,
+        end: booking.endTime,
+      }));
+
     if (reservedSlots?.length > 0) {
       let occupiedSeats: typeof reservedSlots = reservedSlots.filter(
         (item) => item.isSeat && item.eventTypeId === eventType.id
@@ -1270,12 +1290,45 @@ export class AvailableSlotsService {
         return r;
       }, []);
 
+      // Combine busy slots from both reservations and existing bookings
+      const allBusySlots = [...busySlotsFromReservedSlots, ...busySlotsFromExistingBookings];
+
       availableTimeSlots = availableTimeSlots
         .map((slot) => {
           if (
             !checkForConflicts({
               time: slot.time,
-              busy: busySlotsFromReservedSlots,
+              busy: allBusySlots,
+              ...availabilityCheckProps,
+            })
+          ) {
+            return slot;
+          }
+          return undefined;
+        })
+        .filter(
+          (
+            item:
+              | {
+                  time: dayjs.Dayjs;
+                  userIds?: number[] | undefined;
+                }
+              | undefined
+          ): item is {
+            time: dayjs.Dayjs;
+            userIds?: number[] | undefined;
+          } => {
+            return !!item;
+          }
+        );
+    } else {
+      // Even if no reserved slots, still filter based on existing bookings
+      availableTimeSlots = availableTimeSlots
+        .map((slot) => {
+          if (
+            !checkForConflicts({
+              time: slot.time,
+              busy: busySlotsFromExistingBookings,
               ...availabilityCheckProps,
             })
           ) {
