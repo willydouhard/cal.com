@@ -312,6 +312,11 @@ class BaseEventTypeOutput_2024_06_14 {
   @DocsProperty()
   currency!: string;
 
+  @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({ type: String, nullable: true })
+  timeZone?: string | null;
+
   @IsBoolean()
   @DocsProperty()
   lockTimeZoneToggleOnBookingPage!: boolean;

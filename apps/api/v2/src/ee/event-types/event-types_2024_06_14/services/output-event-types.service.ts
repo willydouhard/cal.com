@@ -58,6 +58,7 @@ type Input = Pick<
   | "requiresConfirmation"
   | "price"
   | "currency"
+  | "timeZone"
   | "lockTimeZoneToggleOnBookingPage"
   | "seatsPerTimeSlot"
   | "forwardParamsSuccessRedirect"
@@ -114,6 +115,7 @@ export class OutputEventTypesService_2024_06_14 {
       slug,
       price,
       currency,
+      timeZone,
       lockTimeZoneToggleOnBookingPage,
       seatsPerTimeSlot,
       forwardParamsSuccessRedirect,
@@ -185,6 +187,7 @@ export class OutputEventTypesService_2024_06_14 {
       metadata,
       price,
       currency,
+      timeZone,
       lockTimeZoneToggleOnBookingPage,
       forwardParamsSuccessRedirect,
       successRedirectUrl,
