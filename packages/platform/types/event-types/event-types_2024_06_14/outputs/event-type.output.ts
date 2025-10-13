@@ -452,6 +452,14 @@ class BaseEventTypeOutput_2024_06_14 {
       "Boolean to require authentication for booking this event type via api. If true, only authenticated users who are the event-type owner or org/team admin/owner can book this event type.",
   })
   bookingRequiresAuthentication?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({
+    description: "The timezone for the event type",
+    example: "Europe/London",
+  })
+  timeZone?: string | null;
 }
 
 export class TeamEventTypeResponseHost extends TeamEventTypeHostInput {

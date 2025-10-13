@@ -92,6 +92,7 @@ type Input = Pick<
   | "calVideoSettings"
   | "hidden"
   | "bookingRequiresAuthentication"
+  | "timeZone"
 >;
 
 @Injectable()
@@ -132,6 +133,7 @@ export class OutputEventTypesService_2024_06_14 {
       calVideoSettings,
       hidden,
       bookingRequiresAuthentication,
+      timeZone,
     } = databaseEventType;
 
     const locations = this.transformLocations(databaseEventType.locations);
@@ -210,6 +212,7 @@ export class OutputEventTypesService_2024_06_14 {
       calVideoSettings,
       hidden,
       bookingRequiresAuthentication,
+      timeZone,
     };
   }
 

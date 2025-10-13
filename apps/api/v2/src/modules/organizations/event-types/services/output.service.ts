@@ -84,6 +84,7 @@ type Input = Pick<
   | "calVideoSettings"
   | "hidden"
   | "bookingRequiresAuthentication"
+  | "timeZone"
 >;
 
 @Injectable()
