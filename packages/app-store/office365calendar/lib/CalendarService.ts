@@ -1,5 +1,6 @@
 import type { Calendar as OfficeCalendar, User, Event } from "@microsoft/microsoft-graph-types-beta";
 import type { DefaultBodyType } from "msw";
+import { findIana } from "windows-iana";
 
 import { MSTeamsLocationType } from "@calcom/app-store/constants";
 import dayjs from "@calcom/dayjs";
@@ -691,17 +692,52 @@ export default class Office365CalendarService implements Calendar {
   async getMainTimeZone(): Promise<string> {
     try {
       const response = await this.fetcher(`${await this.getUserEndpoint()}/mailboxSettings/timeZone`);
-      const timezone = await handleErrorsJson<string>(response);
+      const data = await handleErrorsJson<string | { value?: string; name?: string }>(response);
 
-      if (!timezone || typeof timezone !== "string") {
+      let timezoneRaw: string | undefined;
+
+      if (typeof data === "string") {
+        timezoneRaw = data;
+        this.log.info("Received legacy string format timezone from Office365", { timezone: timezoneRaw });
+      } else if (data && typeof data === "object") {
+        if ("value" in data && typeof data.value === "string") {
+          timezoneRaw = data.value;
+          this.log.info("Received new Graph API format timezone with 'value' field", {
+            timezone: timezoneRaw,
+          });
+        } else if ("name" in data && typeof data.name === "string") {
+          timezoneRaw = data.name;
+          this.log.info("Received object format timezone with 'name' field", { timezone: timezoneRaw });
+        }
+      }
+
+      if (!timezoneRaw) {
         this.log.warn("No timezone found in outlook mailbox settings, defaulting to Europe/London", {
-          timezone,
+          data,
         });
         return "Europe/London";
       }
-      this.log.info("timezone found in outlook mailbox settings", { timezone });
 
-      return timezone;
+      const ianaTimezones = findIana(timezoneRaw);
+      if (ianaTimezones && ianaTimezones.length > 0) {
+        const ianaTimezone = ianaTimezones[0];
+        if (ianaTimezone && typeof ianaTimezone === "string" && ianaTimezone.length > 0) {
+          this.log.info("Successfully converted Windows timezone to IANA format", {
+            windowsTimezone: timezoneRaw,
+            ianaTimezone,
+          });
+          return ianaTimezone;
+        }
+        this.log.warn("findIana returned invalid timezone, using original", {
+          timezoneRaw,
+          ianaTimezones,
+        });
+      }
+
+      this.log.warn("Could not convert Windows timezone to IANA, using original timezone", {
+        timezone: timezoneRaw,
+      });
+      return timezoneRaw;
     } catch (error) {
       this.log.error("Error getting main timezone from Office365 Calendar", { error });
       throw error;
